@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: hasura
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Hasura GraphQL Engine
+  hasura:
+    image: hasura/graphql-engine:v2.48.7
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: postgres://postgres:postgrespassword@postgres:5432/hasura
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "true"
+      HASURA_GRAPHQL_ADMIN_SECRET: myadminsecretkey
+      HASURA_GRAPHQL_ENABLED_LOG_TYPES: startup, http-log, webhook-log, websocket-log, query-log
+      HASURA_GRAPHQL_DEV_MODE: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+
+# Usage:
+# 1. Start stack: docker-compose up -d
+# 2. View logs: docker-compose logs -f
+# 3. Hasura Console: http://localhost:8080/console (admin secret: myadminsecretkey)
+# 4. Stop stack: docker-compose down
+# 5. Remove data: docker-compose down -v
+
+# MCP Server Integration:
+# Add to Claude Desktop config:
+# {
+#   "mcpServers": {
+#     "hasura-local": {
+#       "command": "docker",
+#       "args": [
+#         "run",
+#         "-i",
+#         "--rm",
+#         "--network",
+#         "host",
+#         "sanjay3290/hasura-mcp:latest",
+#         "--endpoint",
+#         "http://localhost:8080",
+#         "--admin-secret",
+#         "myadminsecretkey"
+#       ]
+#     }
+#   }
+# }
